@@ -1,3 +1,5 @@
-websockets
+websockets>=17.0
 asyncudp
 uvloop
+psutil
+python-socks

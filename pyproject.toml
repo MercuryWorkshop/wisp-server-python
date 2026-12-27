@@ -11,20 +11,20 @@ package-dir = {"" = "src"}
 
 [project]
 name = "wisp-python"
-version = "0.11.1"
+version = "0.12.0"
 license = "AGPL-3.0-or-later"
 authors = [
   {name="ading2210"},
 ]
 description = "An implementation of a Wisp proxy server in Python"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 classifiers = [
   "Programming Language :: Python :: 3",
   "Operating System :: OS Independent",
 ]
 dependencies = [
-  "websockets",
+  "websockets>=17.0",
   "asyncudp",
   "python-socks[asyncio]",
   "psutil",

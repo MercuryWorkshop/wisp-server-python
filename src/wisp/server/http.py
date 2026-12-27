@@ -6,7 +6,7 @@ import random
 import socket
 import textwrap
 
-from websockets.server import serve
+from websockets.asyncio.server import serve
 
 import wisp
 from wisp.server import connection
@@ -65,11 +65,13 @@ along with this program.  If not, see &lt;https://www.gnu.org/licenses/&gt;.
 </html>
 """.strip()
 
-async def connection_handler(websocket, path):
+async def connection_handler(websocket):
+  path = websocket.request.path
+  request_headers = websocket.request.headers
   client_ip = websocket.remote_address[0]
-  if client_ip == "127.0.0.1" and "X-Real-IP" in websocket.request_headers:
-    client_ip = websocket.request_headers["X-Real-IP"]
-  origin = websocket.request_headers.get("Origin")
+  if client_ip == "127.0.0.1" and "X-Real-IP" in request_headers:
+    client_ip = request_headers["X-Real-IP"]
+  origin = request_headers.get("Origin")
 
   conn_id = "".join(random.choices("1234567890abcdef", k=8))
   logging.info(f"({conn_id}) incoming connection on {path} from {client_ip} (origin: {origin})")
@@ -91,30 +93,40 @@ async def connection_handler(websocket, path):
     tcp_handler = asyncio.create_task(wsproxy_conn.handle_tcp())
     await asyncio.gather(ws_handler, tcp_handler)
 
-async def request_handler(path, request_headers):
-  if "Upgrade" in request_headers:
+def ok_response(websocket, content_type, body):
+  response = websocket.respond(200, "")
+  response.body = body
+  del response.headers["Content-Type"]
+  del response.headers["Content-Length"]
+  response.headers["Content-Type"] = content_type
+  response.headers["Content-Length"] = str(len(body))
+  return response
+
+async def request_handler(websocket, request):
+  if "Upgrade" in request.headers:
     return
+  if request.method != "GET":
+    return websocket.respond(405, "")
+
+  path = request.path
   if not static_path:
     if path.endswith("/") or path.endswith("/index.html"):
-      return 200, [("Content-Type", "text/html")], default_html.encode()
-    else:
-      return 404, [], "404 not found".encode()
-    
-  response_headers = []
-  target_path = static_path / path[1:]
+      return ok_response(websocket, "text/html", default_html.encode())
+    return websocket.respond(404, "404 not found")
 
+  target_path = static_path / path[1:]
   if target_path.is_dir():
     target_path = target_path / "index.html"
-  if not target_path.is_relative_to(static_path):
-    return 403, response_headers, "403 forbidden".encode()
-  if not target_path.exists():
-    return 404, response_headers, "404 not found".encode()
-  
-  mimetype = mimetypes.guess_type(target_path.name)[0]
-  response_headers.append(("Content-Type", mimetype))
 
-  static_data = await asyncio.to_thread(target_path.read_bytes)
-  return 200, response_headers, static_data
+  resolved_path = target_path.resolve()
+  if not resolved_path.is_relative_to(static_path):
+    return websocket.respond(403, "403 forbidden")
+  if not resolved_path.exists():
+    return websocket.respond(404, "404 not found")
+
+  mimetype = mimetypes.guess_type(target_path.name)[0] or "application/octet-stream"
+  static_data = await asyncio.to_thread(resolved_path.read_bytes)
+  return ok_response(websocket, mimetype, static_data)
 
 async def main(args):
   global static_path
