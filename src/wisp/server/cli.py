@@ -4,14 +4,7 @@ import pathlib
 import sys
 import logging
 import multiprocessing
-import threading
 import platform
-
-try:
-  import concurrent.interpreters
-  has_subinterpreters = True
-except ImportError:
-  has_subinterpreters = False
 
 try:
   import uvloop
@@ -56,22 +49,6 @@ def run_processes(thread_count, args):
   try:
     for process in processes:
       process.join()
-  except KeyboardInterrupt:
-    pass
-
-def run_subinterpreters(thread_count, args):
-  def thread_func():
-    interpreter = concurrent.interpreters.create()
-    interpreter.call(run_http, args)
-    
-  threads = []
-  for i in range(0, int(thread_count)):
-    thread = threading.Thread(target=thread_func, daemon=True)
-    threads.append(thread)
-    thread.start()
-  try:
-    for thread in threads:
-      thread.join()
   except KeyboardInterrupt:
     pass
 
@@ -128,11 +105,7 @@ def main():
     if threads == 0:
       threads = multiprocessing.cpu_count()
     logging.info(f"running using {threads} threads")
-    
-    if has_subinterpreters:
-      run_subinterpreters(threads, args);
-    else:
-      run_processes(threads, args)
+    run_processes(threads, args)
   
   else:
     if threads != 0:
