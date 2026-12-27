@@ -165,8 +165,6 @@ async def main(args):
   net.dns_order = args.dns_order
       
   limit_task = asyncio.create_task(ratelimit.reset_limits_timer())
-  ws_logger = logging.getLogger("websockets")
-  ws_logger.setLevel(logging.WARN)
 
   reuse_port = net.reuse_port_supported()
   server_header = f"wisp-server-python v{wisp.version}"

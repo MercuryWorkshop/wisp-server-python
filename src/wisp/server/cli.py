@@ -37,7 +37,18 @@ def run_async(func, *args, **kwargs):
   except KeyboardInterrupt:
     pass
 
+def setup_logging(log_level):
+  logging.basicConfig(
+    format="[%(asctime)s] %(levelname)-8s %(message)s",
+    level=getattr(logging, log_level.upper()),
+    datefmt="%Y/%m/%d - %H:%M:%S",
+    force=True
+  )
+  logging.getLogger("websockets").setLevel(logging.WARNING)
+  logging.getLogger("urllib3").setLevel(logging.WARNING)
+
 def run_http(args):
+  setup_logging(args.log_level)
   run_async(http.main, args)
 
 def run_processes(thread_count, args):
@@ -76,11 +87,7 @@ def main():
   parser.add_argument("--block-tcp", action="store_true", help="Block TCP streams.")
   args = parser.parse_args()
 
-  logging.basicConfig(
-    format="[%(asctime)s] %(levelname)-8s %(message)s",
-    level=getattr(logging, args.log_level.upper()),
-    datefmt="%Y/%m/%d - %H:%M:%S"
-  )
+  setup_logging(args.log_level)
   logging.info(f"running wisp-server-python v{wisp.version} (async)")
 
   if args.proxy and args.proxy == "warp" and has_pymasque == False:
